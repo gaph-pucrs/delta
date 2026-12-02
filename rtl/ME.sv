@@ -3,16 +3,21 @@
 //------------------------------------------------------------------------------
 // -> ME (MEMORY ELEMENT): groups the main memory, the MNI and Hermes
 // in an single file in order to simulate an specific usage PE.
+// -> Router integrated to the ME in the Local port, which is connected to the MNI (memory requests
+//    from the PEs). The ME has no message router: its position in the
+//    message NoC is filled by a router in DeltaMC.
 // * GAPH - Hardware Design Support Group
 // * PUCRS - Pontifical Catholic University of Rio Grande do Sul
 //------------------------------------------------------------------------------
 
 `include "RS5_pkg.sv"
 `include "DMPkg.sv"
+`include "../Hermes/rtl/HermesPkg.sv"
 
 module ME     
     import RS5_pkg::*;
     import DMPkg::*;
+    import HermesPkg::*;
 #(
     // MNI
     parameter int unsigned MEM_ADDR_BITS  = 28,
@@ -21,18 +26,20 @@ module ME
     parameter int unsigned PAGE_BITS      = 15,
 
     // RAM
-    parameter int    MEM_WIDTH  = 65536,
-    parameter string BIN_FILE   = "../app/riscv-tests/test.bin",
-    parameter int    BUS_WIDTH  = 32,
+    parameter int          MEM_WIDTH  = 65536,
+    parameter string       BIN_FILE   = "../app/riscv-tests/test.bin",
+    parameter int          BUS_WIDTH  = 32,
 
     // CARGA DAS PAGINAS (UMA POR PE)
-    parameter bit          PAGED      = 0, // VARIAVEL DE CONTROLE: SEGMENTAÇÃO ON OU OFF
+    parameter bit          PAGED      = 0,          // VARIAVEL DE CONTROLE: SEGMENTAÇÃO ON OU OFF
     parameter int          N_PE_X     = 1,
     parameter int          N_PE_Y     = 1,
     parameter logic [15:0] ADDRESS    = 16'h0000,   // COORDENADAS DO ME     
     parameter logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = '1,
     parameter int          N_APPS     = 1,
-    parameter string       APP_FILES [N_APPS] = '{default: "../app/riscv-tests/test.bin"}
+    parameter string       APP_FILES [N_APPS] = '{default: "../app/riscv-tests/test.bin"},
+
+    parameter int          BUFFER_SIZE = 8
 )
 (
 
@@ -40,23 +47,18 @@ module ME
     input  logic                    reset_n,
 
     //--------------------------------------------------------------------------
-    // MNI ------> HERMES (TB)
+    // Router
     //--------------------------------------------------------------------------
-
-    output logic                         me_tx_o,
-    output logic                         me_eop_o,
-    output logic [31:0]                  me_data_o,
-    input  logic                         me_cr_i,
-
-    //--------------------------------------------------------------------------
-    // MNI <------ HERMES (TB)
-    //--------------------------------------------------------------------------
-
-    input  logic                         me_rx_i,
-    output logic                         me_cr_o,
     /* verilator lint_off UNUSEDSIGNAL */
-    input  logic                         me_eop_i,
-    input  logic [31:0]                  me_data_i
+    input  logic                     rx_i     [(HERMES_NPORT - 1):0],
+    input  logic                     eop_i    [(HERMES_NPORT - 1):0],
+    output logic                     credit_o [(HERMES_NPORT - 1):0],
+    input  logic [(FLIT_SIZE - 1):0] data_i   [(HERMES_NPORT - 1):0],
+
+    output logic                     tx_o     [(HERMES_NPORT - 1):0],
+    output logic                     eop_o    [(HERMES_NPORT - 1):0],
+    input  logic                     credit_i [(HERMES_NPORT - 1):0],
+    output logic [(FLIT_SIZE - 1):0] data_o   [(HERMES_NPORT - 1):0]
     /* verilator lint_on UNUSEDSIGNAL */
 );
 
@@ -64,6 +66,20 @@ module ME
 //////////////////////////////////////////////////////////////////////////////
 // MNI
 //////////////////////////////////////////////////////////////////////////////
+
+
+    logic                             mni_tx;
+    logic                             mni_eop_tx;
+    logic                             mni_credit_tx;
+    logic [(FLIT_SIZE - 1):0]         mni_data_tx;
+
+    logic                             mni_rx; 
+    logic                             mni_credit_rx;
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic                             mni_eop_rx;
+    logic [(FLIT_SIZE - 1):0]         mni_data_rx;
+    /* verilator lint_on UNUSEDSIGNAL */
+
     logic                             mni_mem_ce;
     logic [31:0]                      mni_mem_data_i;
     logic [3:0]                       mni_mem_we;
@@ -80,25 +96,21 @@ module ME
        ) mni (
             .clk             (clk                ),
             .rst_n           (reset_n            ),
-
-
-            .mni_cr_i        (me_cr_i           ),
-            .mni_tx_o        (me_tx_o           ),
-            .mni_eop_o       (me_eop_o          ),
-            .mni_data_o      (me_data_o         ),
-
-
             .mni_mem_ce_o    (mni_mem_ce         ),
             .mni_mem_addr_o  (mni_mem_addr       ),
             .mni_mem_data_i  (mni_mem_data_i     ),
             .mni_mem_we_o    (mni_mem_we         ),
             .mni_mem_data_o  (mni_mem_data_o     ),
 
+            .mni_tx_o        (mni_tx             ),
+            .mni_cr_i        (mni_credit_tx      ),
+            .mni_eop_o       (mni_eop_tx         ),
+            .mni_data_o      (mni_data_tx        ),
 
-            .mni_rx_i        (me_rx_i             ),
-            .mni_cr_o        (me_cr_o             ),
-            .mni_eop_i       (me_eop_i            ),
-            .mni_data_i      (me_data_i           )
+            .mni_rx_i        (mni_rx             ),
+            .mni_cr_o        (mni_credit_rx      ),
+            .mni_eop_i       (mni_eop_rx         ),
+            .mni_data_i      (mni_data_rx        )
 
         );
 
@@ -142,11 +154,67 @@ module ME
     assign mni_mem_data_i = dataAo;
 
 
+//////////////////////////////////////////////////////////////////////////////
+// ROUTER
+//////////////////////////////////////////////////////////////////////////////
+
+    logic                     rc_rx_i     [(HERMES_NPORT - 1):0];
+    logic                     rc_eop_i    [(HERMES_NPORT - 1):0];
+    logic                     rc_credit_o [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rc_data_i   [(HERMES_NPORT - 1):0];
+
+    logic                     rc_tx_o     [(HERMES_NPORT - 1):0];
+    logic                     rc_eop_o    [(HERMES_NPORT - 1):0];
+    logic                     rc_credit_i [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rc_data_o   [(HERMES_NPORT - 1):0];
+
+    HermesRouter #(
+        .ADDRESS    (ADDRESS    ),
+        .BUFFER_SIZE(BUFFER_SIZE),
+        .FLIT_SIZE  (FLIT_SIZE  )
+    ) router_cache (
+        .clk_i   (clk        ),
+        .rst_ni  (reset_n    ),
+        .rx_i    (rc_rx_i    ),
+        .eop_i   (rc_eop_i   ),
+        .credit_o(rc_credit_o),
+        .data_i  (rc_data_i  ),
+        .tx_o    (rc_tx_o    ),
+        .eop_o   (rc_eop_o   ),
+        .credit_i(rc_credit_i),
+        .data_o  (rc_data_o  )
+    );
+
+    for (genvar p = 0; p < HERMES_LOCAL; p++) begin : gen_router_cache_ports
+        assign rc_rx_i[p]                     = rx_i[p];
+        assign rc_eop_i[p]                    = eop_i[p];
+        assign rc_data_i[p]                   = data_i[p];
+        assign credit_o[p]                    = rc_credit_o[p];
+
+        assign tx_o[p]                        = rc_tx_o[p];
+        assign eop_o[p]                       = rc_eop_o[p];
+        assign data_o[p]                      = rc_data_o[p];
+        assign rc_credit_i[p]                 = credit_i[p];
+    end
+
+    assign rc_rx_i[HERMES_LOCAL]          = mni_tx;
+    assign rc_eop_i[HERMES_LOCAL]         = mni_eop_tx;
+    assign rc_data_i[HERMES_LOCAL]        = mni_data_tx;
+    assign mni_credit_tx                  = rc_credit_o[HERMES_LOCAL];
+
+    assign mni_rx                         = rc_tx_o[HERMES_LOCAL];
+    assign mni_eop_rx                     = rc_eop_o[HERMES_LOCAL];
+    assign mni_data_rx                    = rc_data_o[HERMES_LOCAL];
+    assign rc_credit_i[HERMES_LOCAL]      = mni_credit_rx;
+
+    assign tx_o[HERMES_LOCAL] = 1'b0;
+    assign eop_o[HERMES_LOCAL] = 1'b0;
+    assign data_o[HERMES_LOCAL] = '0;
+    assign credit_o[HERMES_LOCAL] = 1'b0;
+
     //--------------------------------------------------------------------------
     // MEMORY SEGMENTATION FOR EACH PE
     //--------------------------------------------------------------------------
-    // y = 0 -> APP_FILES[0], y = 1 -> APP_FILES[1], ...  (y % N_APPS)
-    // O MESMO $fread DO RAM_mem, SO QUE COMECANDO NO INICIO DA PAGINA DO PE.
     // PAGINA = SEQ DO PE (MESMA CONTA DO SEQ_ADDR DA CNI): x + y * N_PE_X
 
     if (PAGED) begin : gen_page_loader
@@ -180,7 +248,6 @@ module ME
 
                     nbytes = $fread(RAM_MEM.RAM, fd, page << PAGE_BITS, 1 << PAGE_BITS);
                     $fclose(fd);
-
                     $display("[ME] page %0d @ 0x%h <- PE (%0d,%0d): %s (%0d bytes)",
                              page, page << PAGE_BITS, x, y, APP_FILES[y % N_APPS], nbytes);
                 end

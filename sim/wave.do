@@ -29,14 +29,14 @@ add wave -noupdate -color {Orange Red} -radix hexadecimal {/testbench/noc/gen_x_
 add wave -noupdate -color {Orange Red} -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/data_ram}
 add wave -noupdate -divider CNI
 add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni/state}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/tx_o}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/eop_o}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/credit_i}
-add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/data_o}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/rx_i}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/eop_i}
-add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/credit_o}
-add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/data_i}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_tx}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_eop_tx}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_credit_tx}
+add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_data_tx}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_rx}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_eop_rx}
+add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_credit_rx}
+add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_data_rx}
 add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_working}
 add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_with_data}
 add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_ce}
@@ -45,12 +45,12 @@ add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/
 add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_addr}
 add wave -noupdate -divider {0g. ME (MNI + MEMORY)}
 add wave -noupdate -color Magenta /testbench/noc/me/mni/state
-add wave -noupdate -color Magenta /testbench/noc/me/me_rx_i
-add wave -noupdate -color Magenta /testbench/noc/me/me_eop_i
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/me_data_i
-add wave -noupdate -color Magenta /testbench/noc/me/me_tx_o
-add wave -noupdate -color Magenta /testbench/noc/me/me_eop_o
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/me_data_o
+add wave -noupdate -color Magenta /testbench/noc/me/mni_rx
+add wave -noupdate -color Magenta /testbench/noc/me/mni_eop_rx
+add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/mni_data_rx
+add wave -noupdate -color Magenta /testbench/noc/me/mni_tx
+add wave -noupdate -color Magenta /testbench/noc/me/mni_eop_tx
+add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/mni_data_tx
 add wave -noupdate -color Magenta /testbench/noc/me/enA
 add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/weA
 add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/addrA
@@ -70,31 +70,48 @@ add wave -noupdate -divider {3. DMNI READS SCPAD (PORT B)}
 add wave -noupdate {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_mem_en}
 add wave -noupdate -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_mem_addr}
 add wave -noupdate -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_mem_data_r}
-add wave -noupdate -divider {4. DMNI -> NoC}
-add wave -noupdate {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_tx_o}
-add wave -noupdate {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_eop_o}
-add wave -noupdate {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_credit_i}
-add wave -noupdate -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_data_o}
-add wave -noupdate -divider RALO
-add wave -noupdate -label {Entrada Sul Roteador 0,0} {/testbench/noc/rx[0][0][3]}
-add wave -noupdate -label {Credito Entrada Sul Roteador 0,0} {/testbench/noc/credit_rx[0][0][3]}
-add wave -noupdate -label {Dado Entrada Sul Roteador 0,0} -radix hexadecimal {/testbench/noc/data_rx[0][0][3]}
-add wave -noupdate -label {Saida Norte Roteador 0,0} {/testbench/noc/tx[0][0][2]}
-add wave -noupdate -label {Dado Saida Norte Roteador 0,0} -radix hexadecimal {/testbench/noc/data_tx[0][0][2]}
-add wave -noupdate -label {EOP Saida Norte Roteador 0,0} {/testbench/noc/eop_tx[0][0][2]}
-add wave -noupdate -label {Saida Norte Roteador 0,1} {/testbench/noc/tx[0][1][2]}
-add wave -noupdate -label {Dado Saida Norte Roteador 0,1} -radix hexadecimal {/testbench/noc/data_tx[0][1][2]}
-add wave -noupdate -label {EOP Saida Norte Roteador 0,1} {/testbench/noc/eop_tx[0][1][2]}
-add wave -noupdate -label {Saida Norte Roteador 0,2} {/testbench/noc/tx[0][2][2]}
-add wave -noupdate -label {Dado Saida Norte Roteador 0,2} -radix hexadecimal {/testbench/noc/data_tx[0][2][2]}
-add wave -noupdate -label {EOP Saida Norte Roteador 0,2} {/testbench/noc/eop_tx[0][2][2]}
+add wave -noupdate -divider {4. DMNI -> router_msg (LOCAL 0,0)}
+add wave -noupdate -label {DMNI TX} {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_tx}
+add wave -noupdate -label {DMNI EOP} {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_eop_tx}
+add wave -noupdate -label {Credito router_msg LOCAL} {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_credit_tx}
+add wave -noupdate -label {Dado DMNI TX} -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/dmni_data_tx}
+add wave -noupdate -divider {5. HOP 1: router_msg 0,0 LESTE -> 1,0}
+add wave -noupdate -color Cyan -label {Saida Leste router_msg 0,0} {/testbench/noc/tx_msg[0][0][0]}
+add wave -noupdate -color Cyan -label {Dado Saida Leste router_msg 0,0} -radix hexadecimal {/testbench/noc/data_tx_msg[0][0][0]}
+add wave -noupdate -color Cyan -label {EOP Saida Leste router_msg 0,0} {/testbench/noc/eop_tx_msg[0][0][0]}
+add wave -noupdate -color Cyan -label {Credito Saida Leste router_msg 0,0} {/testbench/noc/credit_tx_msg[0][0][0]}
+add wave -noupdate -divider {6. HOP 2: router_msg 1,0 NORTE -> 1,1}
+add wave -noupdate -color Cyan -label {Saida Norte router_msg 1,0} {/testbench/noc/tx_msg[1][0][2]}
+add wave -noupdate -color Cyan -label {Dado Saida Norte router_msg 1,0} -radix hexadecimal {/testbench/noc/data_tx_msg[1][0][2]}
+add wave -noupdate -color Cyan -label {EOP Saida Norte router_msg 1,0} {/testbench/noc/eop_tx_msg[1][0][2]}
+add wave -noupdate -color Cyan -label {Credito Saida Norte router_msg 1,0} {/testbench/noc/credit_tx_msg[1][0][2]}
+add wave -noupdate -divider {7. HOP 3: router_msg 1,1 NORTE -> 1,2}
+add wave -noupdate -color Cyan -label {Saida Norte router_msg 1,1} {/testbench/noc/tx_msg[1][1][2]}
+add wave -noupdate -color Cyan -label {Dado Saida Norte router_msg 1,1} -radix hexadecimal {/testbench/noc/data_tx_msg[1][1][2]}
+add wave -noupdate -color Cyan -label {EOP Saida Norte router_msg 1,1} {/testbench/noc/eop_tx_msg[1][1][2]}
+add wave -noupdate -color Cyan -label {Credito Saida Norte router_msg 1,1} {/testbench/noc/credit_tx_msg[1][1][2]}
+add wave -noupdate -divider {8. HOP 4: router_msg 1,2 LOCAL -> DMNI 1,2}
+add wave -noupdate -color Green -label {router_msg -> DMNI 1,2} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_rx}
+add wave -noupdate -color Green -label {EOP router_msg -> DMNI 1,2} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_eop_rx}
+add wave -noupdate -color Green -label {Dado router_msg -> DMNI 1,2} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_data_rx}
+add wave -noupdate -color Green -label {Credito DMNI 1,2 (buffer)} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_credit_rx}
+add wave -noupdate -divider {10. RX 1,2: DMNI -> SCPAD (PORTA B)}
+add wave -noupdate -color Pink -label {RX porta B en} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_mem_en}
+add wave -noupdate -color Pink -label {RX porta B we} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_mem_we}
+add wave -noupdate -color Pink -label {RX porta B addr} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_mem_addr}
+add wave -noupdate -color Pink -label {RX porta B dado escrito} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/dmni_mem_data_w}
+add wave -noupdate -divider {11. RX 1,2: MEM_COPY SCPAD -> D$}
+add wave -noupdate -color Pink -label {RX enable_scpad} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/enable_scpad}
+add wave -noupdate -color Pink -label {RX data_spm (leitura porta A)} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/data_spm}
+add wave -noupdate -color Pink -label {RX enable_ram} {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/enable_ram}
+add wave -noupdate -color Pink -label {RX mem_data_write} -radix hexadecimal {/testbench/noc/gen_x_pe[1]/gen_y_pe[2]/gen_pe/pe/mem_data_write}
 TreeUpdate [SetDefaultTree]
-WaveRestoreCursors {{Cursor 1} {171492 ns} 0}
+WaveRestoreCursors {{Cursor 1} {174500 ns} 0}
 quietly wave cursor active 1
 configure wave -namecolwidth 483
 configure wave -valuecolwidth 100
 configure wave -justifyvalue left
-configure wave -signalnamewidth 0
+configure wave -signalnamewidth 1
 configure wave -snapdistance 10
 configure wave -datasetprefix 0
 configure wave -rowmargin 4
@@ -105,4 +122,4 @@ configure wave -griddelta 40
 configure wave -timeline 0
 configure wave -timelineunits ns
 update
-WaveRestoreZoom {171487 ns} {171584 ns}
+WaveRestoreZoom {174484 ns} {174547 ns}

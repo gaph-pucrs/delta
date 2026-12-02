@@ -100,7 +100,7 @@ module testbench
     // EX:
     //   8 PEs           : 9'b0_1111_1111
     //   1 PE em (0,0)   : 9'b0_0000_0001
-    localparam logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = 9'b0_0000_0001;
+    localparam logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = 9'b0_1000_0001;
 
     // DEBUG
     localparam int           ME_SEQ     = ME_X + ME_Y * N_PE_X;
@@ -109,15 +109,16 @@ module testbench
     localparam int           MEM_WIDTH  = 1 << MEM_ADDR_BITS;
 
     // DEFINIÇÃO DAS APLICAÇÕES A SEREM RODADAS
-    localparam int           N_APPS     = 1;
+    localparam int           N_APPS     = 2;
     localparam string        APP_FILES [N_APPS] = '{
-         "../RS5/app/dmni-tx/dmni-tx.bin"
+         "../RS5/app/msg/msg.bin",
+         "../RS5/app/msg/msg.bin"
    //    "../RS5/app/coremark/coremark.bin"     
    //    "../RS5/app/riscv-tests/test.bin",      
    //    "../RS5/app/bolt-safe/bolt-safe.bin"    
     };
 //    localparam string        APP_NAMES [N_APPS] = '{"coremark", "riscv-tests", "bolt-safe"};
-      localparam string        APP_NAMES [N_APPS] = '{"dmni-tx"};
+      localparam string        APP_NAMES [N_APPS] = '{"msg1","msg2"};
 
     DeltaMC #(
         .N_PE_X        (N_PE_X       ),
@@ -255,9 +256,8 @@ module testbench
                 endfunction
 
                 always_ff @(posedge clk) begin
-                    //---------------- PE -> NoC
-                    if (noc.rx[x][y][HERMES_LOCAL] && noc.credit_rx[x][y][HERMES_LOCAL]) begin
-                        automatic logic [31:0] d    = noc.data_rx[x][y][HERMES_LOCAL];
+                    if (noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_tx && noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_credit_tx) begin
+                        automatic logic [31:0] d    = noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_data_tx;
                         automatic logic [31:0] hdr  = (out_idx == 0) ? d : out_hdr;
                         automatic logic [15:0] seq  = (out_idx == 1) ? d[31:16] : out_seq;
                         automatic logic [31:0] addr = (out_idx == 2) ? d : out_addr;
@@ -272,7 +272,7 @@ module testbench
                         if (out_idx == 0 && d[31:24] == 8'h01)
                             rd_t0 <= longint'($time);
 
-                        if (noc.eop_rx[x][y][HERMES_LOCAL]) begin
+                        if (noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_eop_tx) begin
                             $fwrite(fd_noc, "%12.0f %10.0f  SEND  %s  0x%08h  0x%08h  ME(%0d,%0d)  %5d  %5d\n",
                                     real'($time), real'($time) / 10.0, pkt_type(hdr[31:24]),
                                     addr, (32'(seq) << PAGE_BITS) + addr,
@@ -287,9 +287,8 @@ module testbench
                             out_idx <= out_idx + 1;
                     end
 
-                    //---------------- NoC -> PE
-                    if (noc.tx[x][y][HERMES_LOCAL] && noc.credit_tx[x][y][HERMES_LOCAL]) begin
-                        automatic logic [31:0] d   = noc.data_tx[x][y][HERMES_LOCAL];
+                    if (noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_rx && noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_credit_rx) begin
+                        automatic logic [31:0] d   = noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_data_rx;
                         automatic logic [31:0] hdr = (in_idx == 0) ? d : in_hdr;
                         automatic longint      t0  = (in_idx == 0) ? longint'($time) : in_t0;
 
@@ -298,7 +297,7 @@ module testbench
                             in_t0  <= longint'($time);
                         end
 
-                        if (noc.eop_tx[x][y][HERMES_LOCAL]) begin
+                        if (noc.gen_x_pe[x].gen_y_pe[y].gen_pe.pe.cni_eop_rx) begin
                             $fwrite(fd_noc, "%12.0f %10.0f  RECV  %s  0x%08h  0x%08h  ME(%0d,%0d)  %5d  %5d  %5d / %0d%s\n",
                                     real'($time), real'($time) / 10.0, pkt_type(hdr[31:24]),
                                     rd_addr, (32'(rd_seq) << PAGE_BITS) + rd_addr,

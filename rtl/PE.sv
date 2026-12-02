@@ -4,7 +4,9 @@
 // -> PE (PROCESSING ELEMENT): groups the RS5 core, the instruction and data
 // cache controllers (DMCtrl),CNI and the peripherals PLIC and RTC.
 // -> Outside the PE (testbench): the cache SRAMs (icache_* / dcache_* ports),
-// the NoC link (CNI <-> MNI)
+// the NoC link (CNI <-> MNI).
+// -> Integrated 2 routers (Hermes), inside the PE: one for cache request's (CNI -> Router
+//  -> NoC -> Router -> MNI) and one for message exchange between the PE's (DMNI -> Router)
 // * GAPH - Hardware Design Support Group
 // * PUCRS - Pontifical Catholic University of Rio Grande do Sul
 //------------------------------------------------------------------------------
@@ -12,10 +14,12 @@
 `include "RS5_pkg.sv"
 `include "DMPkg.sv"
 `include "DMNIPkg.sv"
+`include "../Hermes/rtl/HermesPkg.sv"
 
 module PE
     import RS5_pkg::*;
     import DMPkg::*;
+    import HermesPkg::*;
 #(
     parameter int           BUS_WIDTH        = 32,
     parameter int           SPM_ADDR_BITS    = 11,  // SCRATCHPAD SIZE = 2kB 
@@ -42,7 +46,8 @@ module PE
     parameter logic [15:0]  ADDRESS          = 16'h0000,    // COORDENADAS DESTE PE
     parameter logic [15:0]  ME_ADDRESS       = 16'h0000,    // COORDENADAS DO ME
     parameter int unsigned  N_X              = 3,
-    parameter int unsigned  N_Y              = 3
+    parameter int unsigned  N_Y              = 3,
+    parameter int           BUFFER_SIZE      = 8            // BUFFER OF THE ROUTERS INSIDE THE PE
 )
 (
     
@@ -50,36 +55,34 @@ module PE
     input  logic                    reset_n,
 
     //--------------------------------------------------------------------------
-    // PE (CNI) ------> MNI
+    // CACHE NoC
     //--------------------------------------------------------------------------
-    output logic                    tx_o,
-    output logic                    eop_o,
-    output logic [31:0]             data_o,
-    input  logic                    credit_i,
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  logic                     rx_i     [(HERMES_NPORT - 1):0],
+    input  logic                     eop_i    [(HERMES_NPORT - 1):0],
+    output logic                     credit_o [(HERMES_NPORT - 1):0],
+    input  logic [(FLIT_SIZE - 1):0] data_i   [(HERMES_NPORT - 1):0],
+
+    output logic                     tx_o     [(HERMES_NPORT - 1):0],
+    output logic                     eop_o    [(HERMES_NPORT - 1):0],
+    input  logic                     credit_i [(HERMES_NPORT - 1):0],
+    output logic [(FLIT_SIZE - 1):0] data_o   [(HERMES_NPORT - 1):0],
+    /* verilator lint_on UNUSEDSIGNAL */
 
     //--------------------------------------------------------------------------
-    // PE (CNI) <------ MNI
+    // MESSAGE NoC
     //--------------------------------------------------------------------------
-    input  logic                    rx_i,
-    input  logic                    eop_i,
-    input  logic [31:0]             data_i,
-    output logic                    credit_o,
+    /* verilator lint_off UNUSEDSIGNAL */     //
+    input  logic                     rx_msg_i     [(HERMES_NPORT - 1):0],
+    input  logic                     eop_msg_i    [(HERMES_NPORT - 1):0],
+    output logic                     credit_msg_o [(HERMES_NPORT - 1):0],
+    input  logic [(FLIT_SIZE - 1):0] data_msg_i   [(HERMES_NPORT - 1):0],
 
-    //--------------------------------------------------------------------------
-    // PE (DMNI) ------> NoC
-    //--------------------------------------------------------------------------
-    output logic                    dmni_tx_o,
-    output logic                    dmni_eop_o,
-    output logic [31:0]             dmni_data_o,
-    input  logic                    dmni_credit_i,
-
-    //--------------------------------------------------------------------------
-    // PE (DMNI) <------ NoC
-    //--------------------------------------------------------------------------
-    input  logic                    dmni_rx_i,
-    input  logic                    dmni_eop_i,
-    input  logic [31:0]             dmni_data_i,
-    output logic                    dmni_credit_o
+    output logic                     tx_msg_o     [(HERMES_NPORT - 1):0],
+    output logic                     eop_msg_o    [(HERMES_NPORT - 1):0],
+    input  logic                     credit_msg_i [(HERMES_NPORT - 1):0],
+    output logic [(FLIT_SIZE - 1):0] data_msg_o   [(HERMES_NPORT - 1):0]
+    /* verilator lint_on UNUSEDSIGNAL */
 );
 
 //////////////////////////////////////////////////////////////////////////////
@@ -425,6 +428,16 @@ module PE
 // CNI
 //////////////////////////////////////////////////////////////////////////////
 
+    logic                     cni_tx;
+    logic                     cni_eop_tx;
+    logic                     cni_credit_tx;
+    logic [(FLIT_SIZE - 1):0] cni_data_tx;
+
+    logic                     cni_rx;  
+    logic                     cni_eop_rx;
+    logic                     cni_credit_rx;
+    logic [(FLIT_SIZE - 1):0] cni_data_rx;
+
     CNI #(
         .ADDR_WIDTH  (MEM_ADDR_BITS      ),
         .FLIT_SIZE   (FLIT_SIZE          ),
@@ -444,15 +457,16 @@ module PE
         .cache_data_i(cni_cache_data_i   ),
         .mem_busy_o  (cni_busy           ),
 
-        .cni_tx_o    (tx_o               ),
-        .cni_cr_i    (credit_i           ),
-        .cni_eop_o   (eop_o              ),
-        .cni_data_o  (data_o             ),
+        // NoC (LOCAL PORT OF router_cache)
+        .cni_tx_o    (cni_tx             ),
+        .cni_cr_i    (cni_credit_tx      ),
+        .cni_eop_o   (cni_eop_tx         ),
+        .cni_data_o  (cni_data_tx        ),
 
-        .cni_rx_i    (rx_i               ),
-        .cni_cr_o    (credit_o           ),
-        .cni_eop_i   (eop_i              ),
-        .cni_data_i  (data_i             )
+        .cni_rx_i    (cni_rx             ),
+        .cni_cr_o    (cni_credit_rx      ),
+        .cni_eop_i   (cni_eop_rx         ),
+        .cni_data_i  (cni_data_rx        )
     );
 
 
@@ -490,6 +504,16 @@ module PE
 // DMNI
 //////////////////////////////////////////////////////////////////////////////
 
+    logic                     dmni_tx;
+    logic                     dmni_eop_tx;
+    logic                     dmni_credit_tx;
+    logic [(FLIT_SIZE - 1):0] dmni_data_tx;
+
+    logic                     dmni_rx;
+    logic                     dmni_eop_rx;
+    logic                     dmni_credit_rx;
+    logic [(FLIT_SIZE - 1):0] dmni_data_rx;
+
     DMNI #(
         .HERMES_FLIT_SIZE  (FLIT_SIZE),
         .HERMES_BUFFER_SIZE(16       ),
@@ -521,15 +545,15 @@ module PE
         .mem_data_i          (dmni_mem_data_r     ),
         .mem_data_o          (dmni_mem_data_w     ),
 
-        // NoC
-        .noc_rx_i            (dmni_rx_i           ),
-        .noc_eop_i           (dmni_eop_i          ),
-        .noc_credit_o        (dmni_credit_o       ),
-        .noc_data_i          (dmni_data_i         ),
-        .noc_tx_o            (dmni_tx_o           ),
-        .noc_eop_o           (dmni_eop_o          ),
-        .noc_credit_i        (dmni_credit_i       ),
-        .noc_data_o          (dmni_data_o         ),
+        .noc_rx_i            (dmni_rx             ),
+        .noc_eop_i           (dmni_eop_rx         ),
+        .noc_credit_o        (dmni_credit_rx      ),
+        .noc_data_i          (dmni_data_rx        ),
+
+        .noc_tx_o            (dmni_tx             ),
+        .noc_eop_o           (dmni_eop_tx         ),
+        .noc_credit_i        (dmni_credit_tx      ),
+        .noc_data_o          (dmni_data_tx        ),
 
         // BRLITE: NOT USED
         .br_req_i            (1'b0                ),
@@ -542,5 +566,125 @@ module PE
         .br_data_o           (/* Unconnected */   )
         /* verilator lint_on PINCONNECTEMPTY */
     );
+
+//////////////////////////////////////////////////////////////////////////////
+// ROUTER CNI
+//////////////////////////////////////////////////////////////////////////////
+
+    logic                     rc_rx_i     [(HERMES_NPORT - 1):0];
+    logic                     rc_eop_i    [(HERMES_NPORT - 1):0];
+    logic                     rc_credit_o [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rc_data_i   [(HERMES_NPORT - 1):0];
+
+    logic                     rc_tx_o     [(HERMES_NPORT - 1):0];
+    logic                     rc_eop_o    [(HERMES_NPORT - 1):0];
+    logic                     rc_credit_i [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rc_data_o   [(HERMES_NPORT - 1):0];
+
+    HermesRouter #(
+        .ADDRESS    (ADDRESS    ),
+        .BUFFER_SIZE(BUFFER_SIZE),
+        .FLIT_SIZE  (FLIT_SIZE  )
+    ) router_cache (
+        .clk_i   (clk        ),
+        .rst_ni  (reset_n    ),
+
+        .rx_i    (rc_rx_i    ),
+        .eop_i   (rc_eop_i   ),
+        .credit_o(rc_credit_o),
+        .data_i  (rc_data_i  ),
+        
+        .tx_o    (rc_tx_o    ),
+        .eop_o   (rc_eop_o   ),
+        .credit_i(rc_credit_i),
+        .data_o  (rc_data_o  )
+    );
+
+    for (genvar p = 0; p < HERMES_LOCAL; p++) begin : gen_router_cache_ports
+        assign rc_rx_i[p]                     = rx_i[p];
+        assign rc_eop_i[p]                    = eop_i[p];
+        assign rc_data_i[p]                   = data_i[p];
+        assign credit_o[p]                    = rc_credit_o[p];
+
+        assign tx_o[p]                        = rc_tx_o[p];
+        assign eop_o[p]                       = rc_eop_o[p];
+        assign data_o[p]                      = rc_data_o[p];
+        assign rc_credit_i[p]                 = credit_i[p];
+    end
+
+    assign rc_rx_i[HERMES_LOCAL]          = cni_tx;
+    assign rc_eop_i[HERMES_LOCAL]         = cni_eop_tx;
+    assign rc_data_i[HERMES_LOCAL]        = cni_data_tx;
+    assign cni_credit_tx                  = rc_credit_o[HERMES_LOCAL];
+
+    assign cni_rx                         = rc_tx_o[HERMES_LOCAL];
+    assign cni_eop_rx                     = rc_eop_o[HERMES_LOCAL];
+    assign cni_data_rx                    = rc_data_o[HERMES_LOCAL];
+    assign rc_credit_i[HERMES_LOCAL]      = cni_credit_rx;
+
+    assign tx_o[HERMES_LOCAL] = 1'b0;
+    assign eop_o[HERMES_LOCAL] = 1'b0;
+    assign data_o[HERMES_LOCAL] = '0;
+    assign credit_o[HERMES_LOCAL] = 1'b0;
+
+//////////////////////////////////////////////////////////////////////////////
+// ROUTER DMNI
+//////////////////////////////////////////////////////////////////////////////
+
+    logic                     rm_rx_i     [(HERMES_NPORT - 1):0];
+    logic                     rm_eop_i    [(HERMES_NPORT - 1):0];
+    logic                     rm_credit_o [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rm_data_i   [(HERMES_NPORT - 1):0];
+
+    logic                     rm_tx_o     [(HERMES_NPORT - 1):0];
+    logic                     rm_eop_o    [(HERMES_NPORT - 1):0];
+    logic                     rm_credit_i [(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] rm_data_o   [(HERMES_NPORT - 1):0];
+
+    HermesRouter #(
+        .ADDRESS    (ADDRESS    ),
+        .BUFFER_SIZE(BUFFER_SIZE),
+        .FLIT_SIZE  (FLIT_SIZE  )
+    ) router_msg (
+        .clk_i   (clk        ),
+        .rst_ni  (reset_n    ),
+
+        .rx_i    (rm_rx_i    ),
+        .eop_i   (rm_eop_i   ),
+        .credit_o(rm_credit_o),
+        .data_i  (rm_data_i  ),
+
+        .tx_o    (rm_tx_o    ),
+        .eop_o   (rm_eop_o   ),
+        .credit_i(rm_credit_i),
+        .data_o  (rm_data_o  )
+    );
+
+    for (genvar p = 0; p < HERMES_LOCAL; p++) begin : gen_router_msg_ports
+        assign rm_rx_i[p]                     = rx_msg_i[p];
+        assign rm_eop_i[p]                    = eop_msg_i[p];
+        assign rm_data_i[p]                   = data_msg_i[p];
+        assign credit_msg_o[p]                = rm_credit_o[p];
+
+        assign tx_msg_o[p]                    = rm_tx_o[p];
+        assign eop_msg_o[p]                   = rm_eop_o[p];
+        assign data_msg_o[p]                  = rm_data_o[p];
+        assign rm_credit_i[p]                 = credit_msg_i[p];
+    end
+
+    assign rm_rx_i[HERMES_LOCAL]          = dmni_tx;
+    assign rm_eop_i[HERMES_LOCAL]         = dmni_eop_tx;
+    assign rm_data_i[HERMES_LOCAL]        = dmni_data_tx;
+    assign dmni_credit_tx                 = rm_credit_o[HERMES_LOCAL];
+
+    assign dmni_rx                        = rm_tx_o[HERMES_LOCAL];
+    assign dmni_eop_rx                    = rm_eop_o[HERMES_LOCAL];
+    assign dmni_data_rx                   = rm_data_o[HERMES_LOCAL];
+    assign rm_credit_i[HERMES_LOCAL]      = dmni_credit_rx;
+
+    assign tx_msg_o[HERMES_LOCAL] = 1'b0;
+    assign eop_msg_o[HERMES_LOCAL] = 1'b0;
+    assign data_msg_o[HERMES_LOCAL] = '0;
+    assign credit_msg_o[HERMES_LOCAL] = 1'b0;
 
 endmodule

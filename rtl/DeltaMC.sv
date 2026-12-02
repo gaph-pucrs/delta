@@ -71,19 +71,20 @@ module DeltaMC
     logic                     credit_tx [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
     logic [(FLIT_SIZE - 1):0] data_tx   [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
 
+
+    logic                     rx_msg        [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic                     eop_rx_msg    [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic                     credit_rx_msg [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] data_rx_msg   [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+
+    logic                     tx_msg        [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic                     eop_tx_msg    [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic                     credit_tx_msg [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+    logic [(FLIT_SIZE - 1):0] data_tx_msg   [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
+
 ////////////////////////////////////////////////////////////////////////////////
 // ME (MNI + MAIN MEMORY)
 ////////////////////////////////////////////////////////////////////////////////
-
-    logic                     me_tx;
-    logic                     me_eop_tx;
-    logic                     me_credit_tx;
-    logic [(FLIT_SIZE - 1):0] me_data_tx;
-
-    logic                     me_rx;
-    logic                     me_eop_rx;
-    logic                     me_credit_rx;
-    logic [(FLIT_SIZE - 1):0] me_data_rx;
 
     ME #(
         .MEM_ADDR_BITS(MEM_ADDR_BITS),
@@ -98,30 +99,26 @@ module DeltaMC
         .ADDRESS      (ME_ADDRESS   ),
         .PE_ENABLE    (PE_ENABLE    ),
         .N_APPS       (N_APPS       ),
-        .APP_FILES    (APP_FILES    )
+        .APP_FILES    (APP_FILES    ),
+        .BUFFER_SIZE  (BUFFER_SIZE  )
     ) me (
         .clk          (clk_i        ),
         .reset_n      (rst_ni       ),
-        // ME -> NoC
-        .me_tx_o      (me_tx        ),
-        .me_eop_o     (me_eop_tx    ),
-        .me_data_o    (me_data_tx   ),
-        .me_cr_i      (me_credit_tx ),
-        // NoC -> ME
-        .me_rx_i      (me_rx        ),
-        .me_eop_i     (me_eop_rx    ),
-        .me_data_i    (me_data_rx   ),
-        .me_cr_o      (me_credit_rx )
+        
+        .rx_i         (rx       [ME_X][ME_Y]),
+        .eop_i        (eop_rx   [ME_X][ME_Y]),
+        .credit_o     (credit_rx[ME_X][ME_Y]),
+        .data_i       (data_rx  [ME_X][ME_Y]),
+
+        .tx_o         (tx       [ME_X][ME_Y]),
+        .eop_o        (eop_tx   [ME_X][ME_Y]),
+        .credit_i     (credit_tx[ME_X][ME_Y]),
+        .data_o       (data_tx  [ME_X][ME_Y])
     );
 
-    assign me_rx        = tx       [ME_X][ME_Y][HERMES_LOCAL];
-    assign me_eop_rx    = eop_tx   [ME_X][ME_Y][HERMES_LOCAL];
-    assign me_credit_tx = credit_rx[ME_X][ME_Y][HERMES_LOCAL];
-    assign me_data_rx   = data_tx  [ME_X][ME_Y][HERMES_LOCAL];
 
 ////////////////////////////////////////////////////////////////////////////////
-// Many-core generation: one Hermes router per position. On its LOCAL port:
-// the ME (at ME_ADDRESS), a PE (PE_ENABLE[seq] = 1) or nothing (grounded)
+// Many-core generation
 ////////////////////////////////////////////////////////////////////////////////
 
     generate
@@ -129,39 +126,9 @@ module DeltaMC
             for (genvar y = 0; y < N_PE_Y; y++) begin : gen_y_pe
                 localparam logic [15:0] address = {x[7:0], y[7:0]};
 
-                HermesRouter #(
-                    .ADDRESS    (address    ),
-                    .BUFFER_SIZE(BUFFER_SIZE),
-                    .FLIT_SIZE  (FLIT_SIZE  )
-                )
-                router (
-                    .clk_i   (clk_i         ),
-                    .rst_ni  (rst_ni        ),
-                    .rx_i    (rx       [x][y]),
-                    .eop_i   (eop_rx   [x][y]),
-                    .credit_o(credit_rx[x][y]),
-                    .data_i  (data_rx  [x][y]),
-                    .tx_o    (tx       [x][y]),
-                    .eop_o   (eop_tx   [x][y]),
-                    .credit_i(credit_tx[x][y]),
-                    .data_o  (data_tx  [x][y])
-                );
-                // GERAÇÃO DO ME
                 if (x == ME_X && y == ME_Y) begin : gen_me
-                    /* ME -> router LOCAL input (router LOCAL output -> ME, above) */
-                    assign rx       [x][y][HERMES_LOCAL] = me_tx;
-                    assign eop_rx   [x][y][HERMES_LOCAL] = me_eop_tx;
-                    assign credit_tx[x][y][HERMES_LOCAL] = me_credit_rx;
-                    assign data_rx  [x][y][HERMES_LOCAL] = me_data_tx;
                 end
                 else if (PE_ENABLE[x + y * N_PE_X]) begin : gen_pe
-                    /* verilator lint_off UNUSEDSIGNAL */
-                    logic                     dmni_tx;
-                    logic                     dmni_eop;
-                    logic [(FLIT_SIZE - 1):0] dmni_data;
-                    /* verilator lint_on UNUSEDSIGNAL */
-                    logic                     dmni_credit;
-
                     PE #(
                         .BUS_WIDTH    (BUS_WIDTH    ),
                         .MEM_ADDR_BITS(MEM_ADDR_BITS),
@@ -176,52 +143,83 @@ module DeltaMC
                         .ADDRESS      (address      ),      
                         .ME_ADDRESS   (ME_ADDRESS   ),      
                         .N_X          (N_PE_X       ),
-                        .N_Y          (N_PE_Y       )
+                        .N_Y          (N_PE_Y       ),
+                        .BUFFER_SIZE  (BUFFER_SIZE  )
                     ) pe (
-                        .clk          (clk_i                        ),
-                        .reset_n      (rst_ni                       ),
-                        // PE -> router LOCAL input
-                        .tx_o         (rx       [x][y][HERMES_LOCAL]),
-                        .eop_o        (eop_rx   [x][y][HERMES_LOCAL]),
-                        .data_o       (data_rx  [x][y][HERMES_LOCAL]),
-                        .credit_i     (credit_rx[x][y][HERMES_LOCAL]),
-                        // router LOCAL output -> PE
-                        .rx_i         (tx       [x][y][HERMES_LOCAL]),
-                        .eop_i        (eop_tx   [x][y][HERMES_LOCAL]),
-                        .data_i       (data_tx  [x][y][HERMES_LOCAL]),
-                        .credit_o     (credit_tx[x][y][HERMES_LOCAL]),
+                        .clk          (clk_i               ),
+                        .reset_n      (rst_ni              ),
+                        // CACHE NoC (CNI & Router)
+                        .rx_i         (rx           [x][y]),
+                        .eop_i        (eop_rx       [x][y]),
+                        .credit_o     (credit_rx    [x][y]),
+                        .data_i       (data_rx      [x][y]),
 
-                        .dmni_tx_o    (dmni_tx                      ),
-                        .dmni_eop_o   (dmni_eop                     ),
-                        .dmni_data_o  (dmni_data                    ),
-                        .dmni_credit_i(dmni_credit                  ),
+                        .tx_o         (tx           [x][y]),
+                        .eop_o        (eop_tx       [x][y]),
+                        .credit_i     (credit_tx    [x][y]),
+                        .data_o       (data_tx      [x][y]),
 
-                        // RX NAO IMPLEMENTADO
-                        .dmni_rx_i    (1'b0                         ),
-                        .dmni_eop_i   (1'b0                         ),
-                        .dmni_data_i  ('0                           ),
-                        /* verilator lint_off PINCONNECTEMPTY */
-                        .dmni_credit_o(                             )
-                        /* verilator lint_on PINCONNECTEMPTY */
+                        // MESSAGE NoC (DMNI & Router)
+                        .rx_msg_i     (rx_msg       [x][y]),
+                        .eop_msg_i    (eop_rx_msg   [x][y]),
+                        .credit_msg_o (credit_rx_msg[x][y]),
+                        .data_msg_i   (data_rx_msg  [x][y]),
+
+                        .tx_msg_o     (tx_msg       [x][y]),
+                        .eop_msg_o    (eop_tx_msg   [x][y]),
+                        .credit_msg_i (credit_tx_msg[x][y]),
+                        .data_msg_o   (data_tx_msg  [x][y])
                     );
-                    // GAMBIARRA FUDIDA
-                    if (x == 0 && y == 0) begin : gen_dmni_tx_test
-                        assign rx     [x][y][HERMES_SOUTH] = dmni_tx;
-                        assign eop_rx [x][y][HERMES_SOUTH] = dmni_eop;
-                        assign data_rx[x][y][HERMES_SOUTH] = dmni_data;
-                        assign dmni_credit                 = credit_rx[x][y][HERMES_SOUTH];
-                    end
-                    else begin : gen_dmni_tx_off
-                        assign dmni_credit = 1'b1;
-                    end
                 end
                 else begin : gen_gnd
-                    /* No PE: the router only forwards packets */
-                    assign rx       [x][y][HERMES_LOCAL] = '0;     
-                    assign eop_rx   [x][y][HERMES_LOCAL] = '0;
-                    assign credit_tx[x][y][HERMES_LOCAL] = '1;     
-                    assign data_rx  [x][y][HERMES_LOCAL] = '0;
+                    HermesRouter #(
+                        .ADDRESS    (address    ),
+                        .BUFFER_SIZE(BUFFER_SIZE),
+                        .FLIT_SIZE  (FLIT_SIZE  )
+                    )
+                    router (
+                        .clk_i   (clk_i          ),
+                        .rst_ni  (rst_ni         ),
+                        .rx_i    (rx       [x][y]),
+                        .eop_i   (eop_rx   [x][y]),
+                        .credit_o(credit_rx[x][y]),
+                        .data_i  (data_rx  [x][y]),
+                        .tx_o    (tx       [x][y]),
+                        .eop_o   (eop_tx   [x][y]),
+                        .credit_i(credit_tx[x][y]),
+                        .data_o  (data_tx  [x][y])
+                    );
                 end
+
+                if (!(PE_ENABLE[x + y * N_PE_X] && !(x == ME_X && y == ME_Y))) begin : gen_msg_fill
+                    HermesRouter #(
+                        .ADDRESS    (address    ),
+                        .BUFFER_SIZE(BUFFER_SIZE),
+                        .FLIT_SIZE  (FLIT_SIZE  )
+                    )
+                    router_msg (
+                        .clk_i   (clk_i              ),
+                        .rst_ni  (rst_ni             ),
+                        .rx_i    (rx_msg       [x][y]),
+                        .eop_i   (eop_rx_msg   [x][y]),
+                        .credit_o(credit_rx_msg[x][y]),
+                        .data_i  (data_rx_msg  [x][y]),
+                        .tx_o    (tx_msg       [x][y]),
+                        .eop_o   (eop_tx_msg   [x][y]),
+                        .credit_i(credit_tx_msg[x][y]),
+                        .data_o  (data_tx_msg  [x][y])
+                    );
+                end
+
+                assign rx           [x][y][HERMES_LOCAL] = '0;
+                assign eop_rx       [x][y][HERMES_LOCAL] = '0;
+                assign credit_tx    [x][y][HERMES_LOCAL] = '1;
+                assign data_rx      [x][y][HERMES_LOCAL] = '0;
+
+                assign rx_msg       [x][y][HERMES_LOCAL] = '0;
+                assign eop_rx_msg   [x][y][HERMES_LOCAL] = '0;
+                assign credit_tx_msg[x][y][HERMES_LOCAL] = '1;
+                assign data_rx_msg  [x][y][HERMES_LOCAL] = '0;
             end
         end
     endgenerate
@@ -281,12 +279,10 @@ module DeltaMC
                 end
 
                 if (y == 0) begin : gen_gnd_south
+                    assign rx       [x][y][HERMES_SOUTH] = '0;
+                    assign eop_rx   [x][y][HERMES_SOUTH] = '0;
                     assign credit_tx[x][y][HERMES_SOUTH] = '1;
-                    if (!(x == 0 && PE_ENABLE[0] && !(ME_X == 0 && ME_Y == 0))) begin : gen_gnd_south_in
-                        assign rx       [x][y][HERMES_SOUTH] = '0;
-                        assign eop_rx   [x][y][HERMES_SOUTH] = '0;
-                        assign data_rx  [x][y][HERMES_SOUTH] = '0;
-                    end
+                    assign data_rx  [x][y][HERMES_SOUTH] = '0;
                 end
 
                 /* East and west ground */
@@ -302,6 +298,86 @@ module DeltaMC
                     assign eop_rx   [x][y][HERMES_WEST]  = '0;
                     assign credit_tx[x][y][HERMES_WEST]  = '1;
                     assign data_rx  [x][y][HERMES_WEST]  = '0;
+                end
+
+            end
+        end
+    endgenerate
+
+////////////////////////////////////////////////////////////////////////////////
+// MESSAGE NoC connection
+////////////////////////////////////////////////////////////////////////////////
+
+    generate
+        for (genvar x = 0; x < N_PE_X; x++) begin : gen_link_x_msg
+            for (genvar y = 0; y < N_PE_Y; y++) begin : gen_link_y_msg
+                if (x != 0) begin : gen_link_west
+                    assign rx_msg       [x - 1][y][HERMES_EAST]  = tx_msg       [x    ][y][HERMES_WEST];
+                    assign eop_rx_msg   [x - 1][y][HERMES_EAST]  = eop_tx_msg   [x    ][y][HERMES_WEST];
+                    assign data_rx_msg  [x - 1][y][HERMES_EAST]  = data_tx_msg  [x    ][y][HERMES_WEST];
+                    assign credit_tx_msg[x    ][y][HERMES_WEST]  = credit_rx_msg[x - 1][y][HERMES_EAST];
+                end
+
+                if (x != N_PE_X - 1) begin : gen_link_east
+                    assign rx_msg       [x + 1][y][HERMES_WEST]  = tx_msg       [x    ][y][HERMES_EAST];
+                    assign eop_rx_msg   [x + 1][y][HERMES_WEST]  = eop_tx_msg   [x    ][y][HERMES_EAST];
+                    assign data_rx_msg  [x + 1][y][HERMES_WEST]  = data_tx_msg  [x    ][y][HERMES_EAST];
+                    assign credit_tx_msg[x    ][y][HERMES_EAST]  = credit_rx_msg[x + 1][y][HERMES_WEST];
+                end
+
+                if (y != 0) begin : gen_link_south
+                    assign rx_msg       [x][y - 1][HERMES_NORTH] = tx_msg       [x][y    ][HERMES_SOUTH];
+                    assign eop_rx_msg   [x][y - 1][HERMES_NORTH] = eop_tx_msg   [x][y    ][HERMES_SOUTH];
+                    assign data_rx_msg  [x][y - 1][HERMES_NORTH] = data_tx_msg  [x][y    ][HERMES_SOUTH];
+                    assign credit_tx_msg[x][y    ][HERMES_SOUTH] = credit_rx_msg[x][y - 1][HERMES_NORTH];
+                end
+
+                if (y != N_PE_Y - 1) begin : gen_link_north
+                    assign rx_msg       [x][y + 1][HERMES_SOUTH] = tx_msg       [x][y    ][HERMES_NORTH];
+                    assign eop_rx_msg   [x][y + 1][HERMES_SOUTH] = eop_tx_msg   [x][y    ][HERMES_NORTH];
+                    assign data_rx_msg  [x][y + 1][HERMES_SOUTH] = data_tx_msg  [x][y    ][HERMES_NORTH];
+                    assign credit_tx_msg[x][y    ][HERMES_NORTH] = credit_rx_msg[x][y + 1][HERMES_SOUTH];
+                end
+            end
+        end
+    endgenerate
+
+////////////////////////////////////////////////////////////////////////////////
+// MESSAGE NoC border grounding
+////////////////////////////////////////////////////////////////////////////////
+
+    generate
+        for (genvar x = 0; x < N_PE_X; x++) begin : gen_gnd_x_msg
+            for (genvar y = 0; y < N_PE_Y; y++) begin : gen_gnd_y_msg
+
+                /* North and south ground */
+                if (y == N_PE_Y - 1) begin : gen_gnd_north
+                    assign rx_msg       [x][y][HERMES_NORTH] = '0;
+                    assign eop_rx_msg   [x][y][HERMES_NORTH] = '0;
+                    assign credit_tx_msg[x][y][HERMES_NORTH] = '1;
+                    assign data_rx_msg  [x][y][HERMES_NORTH] = '0;
+                end
+
+                if (y == 0) begin : gen_gnd_south
+                    assign rx_msg       [x][y][HERMES_SOUTH] = '0;
+                    assign eop_rx_msg   [x][y][HERMES_SOUTH] = '0;
+                    assign credit_tx_msg[x][y][HERMES_SOUTH] = '1;
+                    assign data_rx_msg  [x][y][HERMES_SOUTH] = '0;
+                end
+
+                /* East and west ground */
+                if (x == N_PE_X - 1) begin : gen_gnd_east
+                    assign rx_msg       [x][y][HERMES_EAST]  = '0;
+                    assign eop_rx_msg   [x][y][HERMES_EAST]  = '0;
+                    assign credit_tx_msg[x][y][HERMES_EAST]  = '1;
+                    assign data_rx_msg  [x][y][HERMES_EAST]  = '0;
+                end
+
+                if (x == 0) begin : gen_gnd_west
+                    assign rx_msg       [x][y][HERMES_WEST]  = '0;
+                    assign eop_rx_msg   [x][y][HERMES_WEST]  = '0;
+                    assign credit_tx_msg[x][y][HERMES_WEST]  = '1;
+                    assign data_rx_msg  [x][y][HERMES_WEST]  = '0;
                 end
 
             end
