@@ -44,18 +44,18 @@ add wave -noupdate -color Yellow {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/
 add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_we}
 add wave -noupdate -color Yellow -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/cni_addr}
 add wave -noupdate -divider {0g. ME (MNI + MEMORY)}
-add wave -noupdate -color Magenta /testbench/noc/me/mni/state
-add wave -noupdate -color Magenta /testbench/noc/me/mni_rx
-add wave -noupdate -color Magenta /testbench/noc/me/mni_eop_rx
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/mni_data_rx
-add wave -noupdate -color Magenta /testbench/noc/me/mni_tx
-add wave -noupdate -color Magenta /testbench/noc/me/mni_eop_tx
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/mni_data_tx
-add wave -noupdate -color Magenta /testbench/noc/me/enA
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/weA
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/addrA
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/dataAi
-add wave -noupdate -color Magenta -radix hexadecimal /testbench/noc/me/dataAo
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni/state}
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_rx}
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_eop_rx}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_data_rx}
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_tx}
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_eop_tx}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/mni_data_tx}
+add wave -noupdate -color Magenta {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/enA}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/weA}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/addrA}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/dataAi}
+add wave -noupdate -color Magenta -radix hexadecimal {/testbench/noc/gen_x_pe[2]/gen_y_pe[2]/gen_me/me/dataAo}
 add wave -noupdate -divider {1. MEM_COPY D$ -> SCPAD}
 add wave -noupdate -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/mem_address}
 add wave -noupdate -radix hexadecimal {/testbench/noc/gen_x_pe[0]/gen_y_pe[0]/gen_pe/pe/mem_write_enable}

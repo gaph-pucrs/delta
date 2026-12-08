@@ -4,8 +4,6 @@
 // -> DeltaMC: 3x3 Hermes NoC built following the structure of PhiversMC.sv
 // -> ADDRESSES: PE's can populate the entire NOC(3x3), with the exception 
 //    of the coordenate 2,2 being the ME.
-// -> PE_ENABLE: one bit per position, indexed by SEQ = x + y * N_PE_X.
-//    1 = PE on the router's LOCAL port, 0 = bare Hermes router (LOCAL grounded).
 // -> MEMORY SEGMENTATION: the ME memory has one page of 2^PAGE_BITS (default being 
 //    16 = 64 kb) bytes per position, page = SEQ = x + y * N_PE_X. 
 //
@@ -27,7 +25,6 @@ module DeltaMC
     parameter int           N_PE_Y        = 3,
     parameter int           BUFFER_SIZE   = 8,          
     parameter logic [15:0]  ME_ADDRESS    = 16'h0202,   
-    parameter logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = '1,
 
     //--------------------------------------------------------------------------
     // PE
@@ -83,41 +80,6 @@ module DeltaMC
     logic [(FLIT_SIZE - 1):0] data_tx_msg   [(N_PE_X - 1):0][(N_PE_Y - 1):0][(HERMES_NPORT - 1):0];
 
 ////////////////////////////////////////////////////////////////////////////////
-// ME (MNI + MAIN MEMORY)
-////////////////////////////////////////////////////////////////////////////////
-
-    ME #(
-        .MEM_ADDR_BITS(MEM_ADDR_BITS),
-        .FLIT_SIZE    (FLIT_SIZE    ),
-        .BLOCK_SIZE   (BLOCK_SIZE   ),
-        .PAGE_BITS    (PAGE_BITS    ),
-        .MEM_WIDTH    (MEM_WIDTH    ),
-        .BUS_WIDTH    (BUS_WIDTH    ),
-        .PAGED        (1'b1         ),      
-        .N_PE_X       (N_PE_X       ),
-        .N_PE_Y       (N_PE_Y       ),
-        .ADDRESS      (ME_ADDRESS   ),
-        .PE_ENABLE    (PE_ENABLE    ),
-        .N_APPS       (N_APPS       ),
-        .APP_FILES    (APP_FILES    ),
-        .BUFFER_SIZE  (BUFFER_SIZE  )
-    ) me (
-        .clk          (clk_i        ),
-        .reset_n      (rst_ni       ),
-        
-        .rx_i         (rx       [ME_X][ME_Y]),
-        .eop_i        (eop_rx   [ME_X][ME_Y]),
-        .credit_o     (credit_rx[ME_X][ME_Y]),
-        .data_i       (data_rx  [ME_X][ME_Y]),
-
-        .tx_o         (tx       [ME_X][ME_Y]),
-        .eop_o        (eop_tx   [ME_X][ME_Y]),
-        .credit_i     (credit_tx[ME_X][ME_Y]),
-        .data_o       (data_tx  [ME_X][ME_Y])
-    );
-
-
-////////////////////////////////////////////////////////////////////////////////
 // Many-core generation
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -125,10 +87,57 @@ module DeltaMC
         for (genvar x = 0; x < N_PE_X; x++) begin : gen_x_pe
             for (genvar y = 0; y < N_PE_Y; y++) begin : gen_y_pe
                 localparam logic [15:0] address = {x[7:0], y[7:0]};
-
                 if (x == ME_X && y == ME_Y) begin : gen_me
+                    ME #(
+                        .MEM_ADDR_BITS(MEM_ADDR_BITS),
+                        .FLIT_SIZE    (FLIT_SIZE    ),
+                        .BLOCK_SIZE   (BLOCK_SIZE   ),
+                        .PAGE_BITS    (PAGE_BITS    ),
+                        .MEM_WIDTH    (MEM_WIDTH    ),
+                        .BUS_WIDTH    (BUS_WIDTH    ),
+                        .PAGED        (1'b1         ),
+                        .N_PE_X       (N_PE_X       ),
+                        .N_PE_Y       (N_PE_Y       ),
+                        .ADDRESS      (address      ),
+                        .N_APPS       (N_APPS       ),
+                        .APP_FILES    (APP_FILES    ),
+                        .BUFFER_SIZE  (BUFFER_SIZE  )
+                    ) me (
+                        .clk          (clk_i               ),
+                        .reset_n      (rst_ni              ),
+                        // CACHE NoC (MNI & Router)
+                        .rx_i         (rx           [x][y]),
+                        .eop_i        (eop_rx       [x][y]),
+                        .credit_o     (credit_rx    [x][y]),
+                        .data_i       (data_rx      [x][y]),
+
+                        .tx_o         (tx           [x][y]),
+                        .eop_o        (eop_tx       [x][y]),
+                        .credit_i     (credit_tx    [x][y]),
+                        .data_o       (data_tx      [x][y])
+                    );
+
+                    // MESSAGE NoC for ME PE
+                    HermesRouter #(
+                        .ADDRESS    (address    ),
+                        .BUFFER_SIZE(BUFFER_SIZE),
+                        .FLIT_SIZE  (FLIT_SIZE  )
+                    )
+                    router_msg (
+                        .clk_i   (clk_i              ),
+                        .rst_ni  (rst_ni             ),
+                        .rx_i    (rx_msg       [x][y]),
+                        .eop_i   (eop_rx_msg   [x][y]),
+                        .credit_o(credit_rx_msg[x][y]),
+                        .data_i  (data_rx_msg  [x][y]),
+                        .tx_o    (tx_msg       [x][y]),
+                        .eop_o   (eop_tx_msg   [x][y]),
+                        .credit_i(credit_tx_msg[x][y]),
+                        .data_o  (data_tx_msg  [x][y])
+                    );
                 end
-                else if (PE_ENABLE[x + y * N_PE_X]) begin : gen_pe
+                // PE
+                else begin : gen_pe
                     PE #(
                         .BUS_WIDTH    (BUS_WIDTH    ),
                         .MEM_ADDR_BITS(MEM_ADDR_BITS),
@@ -171,46 +180,6 @@ module DeltaMC
                         .data_msg_o   (data_tx_msg  [x][y])
                     );
                 end
-                else begin : gen_gnd
-                    HermesRouter #(
-                        .ADDRESS    (address    ),
-                        .BUFFER_SIZE(BUFFER_SIZE),
-                        .FLIT_SIZE  (FLIT_SIZE  )
-                    )
-                    router (
-                        .clk_i   (clk_i          ),
-                        .rst_ni  (rst_ni         ),
-                        .rx_i    (rx       [x][y]),
-                        .eop_i   (eop_rx   [x][y]),
-                        .credit_o(credit_rx[x][y]),
-                        .data_i  (data_rx  [x][y]),
-                        .tx_o    (tx       [x][y]),
-                        .eop_o   (eop_tx   [x][y]),
-                        .credit_i(credit_tx[x][y]),
-                        .data_o  (data_tx  [x][y])
-                    );
-                end
-
-                if (!(PE_ENABLE[x + y * N_PE_X] && !(x == ME_X && y == ME_Y))) begin : gen_msg_fill
-                    HermesRouter #(
-                        .ADDRESS    (address    ),
-                        .BUFFER_SIZE(BUFFER_SIZE),
-                        .FLIT_SIZE  (FLIT_SIZE  )
-                    )
-                    router_msg (
-                        .clk_i   (clk_i              ),
-                        .rst_ni  (rst_ni             ),
-                        .rx_i    (rx_msg       [x][y]),
-                        .eop_i   (eop_rx_msg   [x][y]),
-                        .credit_o(credit_rx_msg[x][y]),
-                        .data_i  (data_rx_msg  [x][y]),
-                        .tx_o    (tx_msg       [x][y]),
-                        .eop_o   (eop_tx_msg   [x][y]),
-                        .credit_i(credit_tx_msg[x][y]),
-                        .data_o  (data_tx_msg  [x][y])
-                    );
-                end
-
                 assign rx           [x][y][HERMES_LOCAL] = '0;
                 assign eop_rx       [x][y][HERMES_LOCAL] = '0;
                 assign credit_tx    [x][y][HERMES_LOCAL] = '1;

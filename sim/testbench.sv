@@ -94,17 +94,8 @@ module testbench
     localparam int           ME_X       = int'(ME_ADDRESS[15:8]);
     localparam int           ME_Y       = int'(ME_ADDRESS[ 7:0]);
 
-    // DEFINIÇÃO DOS PE's
-    // 1 = PE, 0 = ROTEADOR HERMES.
-    // ULTIMO BIT É IGNORADO (ME)
-    // EX:
-    //   8 PEs           : 9'b0_1111_1111
-    //   1 PE em (0,0)   : 9'b0_0000_0001
-    localparam logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = 9'b0_1000_0001;
-
     // DEBUG
-    localparam int           ME_SEQ     = ME_X + ME_Y * N_PE_X;
-    localparam int           N_PES      = $countones(PE_ENABLE & ~((N_PE_X * N_PE_Y)'(1) << ME_SEQ));
+    localparam int           N_PES      = N_PE_X * N_PE_Y - 1;
 
     localparam int           MEM_WIDTH  = 1 << MEM_ADDR_BITS;
 
@@ -124,7 +115,6 @@ module testbench
         .N_PE_X        (N_PE_X       ),
         .N_PE_Y        (N_PE_Y       ),
         .ME_ADDRESS    (ME_ADDRESS   ),
-        .PE_ENABLE     (PE_ENABLE    ),
 
         .BUS_WIDTH     (BUS_WIDTH    ),
         .MEM_ADDR_BITS (MEM_ADDR_BITS),
@@ -168,7 +158,7 @@ module testbench
 
     for (genvar x = 0; x < N_PE_X; x++) begin : gen_io_x
         for (genvar y = 0; y < N_PE_Y; y++) begin : gen_io_y
-            if ((x == ME_X && y == ME_Y) || !PE_ENABLE[x + y * N_PE_X]) begin : gen_no_pe
+            if (x == ME_X && y == ME_Y) begin : gen_no_pe
                 assign pe_done[x + y * N_PE_X] = 1'b1;
             end
             else begin : gen_pe

@@ -35,7 +35,6 @@ module ME
     parameter int          N_PE_X     = 1,
     parameter int          N_PE_Y     = 1,
     parameter logic [15:0] ADDRESS    = 16'h0000,   // COORDENADAS DO ME     
-    parameter logic [(N_PE_X * N_PE_Y - 1):0] PE_ENABLE = '1,
     parameter int          N_APPS     = 1,
     parameter string       APP_FILES [N_APPS] = '{default: "../app/riscv-tests/test.bin"},
 
@@ -235,9 +234,6 @@ module ME
                     // IGNORA A COORDENADA DO ME
                     if (x == int'(ADDRESS[15:8]) && y == int'(ADDRESS[7:0]))
                         continue;
-                    // IGNORA OS ROTEADORES DA HERMES                                   
-                    if (!PE_ENABLE[x + y * N_PE_X]) 
-                        continue;                                  
 
                     page = x + y * N_PE_X;
                     fd   = $fopen(APP_FILES[y % N_APPS], "rb");
