@@ -45,7 +45,7 @@ module DeltaMC
     //--------------------------------------------------------------------------
     parameter int           MEM_WIDTH     = 65536,
     parameter int           PAGE_BITS     = 15,         
-    parameter int           N_APPS        = 3,
+    parameter int           N_APPS        = N_PE_X * N_PE_Y,
     parameter string        APP_FILES [N_APPS] = '{default: "../app/riscv-tests/test.bin"}
 )
 (

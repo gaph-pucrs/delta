@@ -89,27 +89,47 @@ module testbench
     // TAMANHO NOC
     localparam int           N_PE_X     = 3;
     localparam int           N_PE_Y     = 3;
-    // DEFINIÇÃO ME
-    localparam logic [15:0]  ME_ADDRESS = 16'h0202;
-    localparam int           ME_X       = int'(ME_ADDRESS[15:8]);
-    localparam int           ME_Y       = int'(ME_ADDRESS[ 7:0]);
+    localparam int           N_POS      = N_PE_X * N_PE_Y;
+
+    // MAPA DA NoC
+    localparam int           N_APPS     = N_POS;
+    localparam string        APP_NAMES [N_APPS] = '{
+        "prod", "idle", "idle",             // (0,0) (1,0) (2,0)
+        "idle", "idle", "idle",             // (0,1) (1,1) (2,1)
+        "ME"  , "idle", "cons"              // (0,2) (1,2) (2,2)
+    };
+    localparam string        APP_FILES [N_APPS] = '{
+        "../RS5/app/prod/prod.bin","../RS5/app/idle/idle.bin", "../RS5/app/idle/idle.bin",
+        "../RS5/app/idle/idle.bin","../RS5/app/idle/idle.bin", "../RS5/app/idle/idle.bin",
+        ""                        ,"../RS5/app/idle/idle.bin", "../RS5/app/cons/cons.bin"
+    };
+
+    // Função para "encontrar" a posição do PE ME
+    function automatic int find_me();
+        for (int i = 0; i < N_APPS; i++)
+            if (APP_NAMES[i] == "ME")
+                return i;
+        return -1;
+    endfunction
+
+    localparam int           ME_SEQ     = find_me();
+    localparam int           ME_X       = ME_SEQ % N_PE_X;
+    localparam int           ME_Y       = ME_SEQ / N_PE_X;
+    localparam logic [15:0]  ME_ADDRESS = {8'(ME_X), 8'(ME_Y)};
+
+    initial begin
+        automatic int n_me = 0;
+        for (int i = 0; i < N_APPS; i++)
+            if (APP_NAMES[i] == "ME")
+                n_me++;
+        $display("[TB] ME at (%0d,%0d), ME_ADDRESS = 0x%04h", ME_X, ME_Y, ME_ADDRESS);
+    end
+
+
 
     // DEBUG
-    localparam int           N_PES      = N_PE_X * N_PE_Y - 1;
-
+    localparam int           N_PES      = N_POS - 1;
     localparam int           MEM_WIDTH  = 1 << MEM_ADDR_BITS;
-
-    // DEFINIÇÃO DAS APLICAÇÕES A SEREM RODADAS
-    localparam int           N_APPS     = 2;
-    localparam string        APP_FILES [N_APPS] = '{
-         "../RS5/app/msg/msg.bin",
-         "../RS5/app/msg/msg.bin"
-   //    "../RS5/app/coremark/coremark.bin"     
-   //    "../RS5/app/riscv-tests/test.bin",      
-   //    "../RS5/app/bolt-safe/bolt-safe.bin"    
-    };
-//    localparam string        APP_NAMES [N_APPS] = '{"coremark", "riscv-tests", "bolt-safe"};
-      localparam string        APP_NAMES [N_APPS] = '{"msg1","msg2"};
 
     DeltaMC #(
         .N_PE_X        (N_PE_X       ),
@@ -162,7 +182,7 @@ module testbench
                 assign pe_done[x + y * N_PE_X] = 1'b1;
             end
             else begin : gen_pe
-                localparam string APP = APP_NAMES[y % N_APPS];
+                localparam string APP = APP_NAMES[x + y * N_PE_X];
 
                 int     fd;
                 string  line;

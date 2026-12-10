@@ -22,7 +22,7 @@ module ME
     // MNI
     parameter int unsigned MEM_ADDR_BITS  = 28,
     parameter int unsigned FLIT_SIZE      = 32,
-    parameter int unsigned BLOCK_SIZE     = 16,   // TAMANHO DO BLOCO DA CACHE
+    parameter int unsigned BLOCK_SIZE     = 16,     // TAMANHO DO BLOCO DA CACHE
     parameter int unsigned PAGE_BITS      = 15,
 
     // RAM
@@ -222,6 +222,13 @@ module ME
             int nbytes;
             int page;
 
+            // UMA APLICAÇÃO POR PE NA NoC
+            if (N_APPS != N_PE_X * N_PE_Y) begin
+                $display("[ME] ERROR: N_APPS = %0d, expected one app per position (%0d)",
+                         N_APPS, N_PE_X * N_PE_Y);
+                $finish();
+            end
+
             // SE A APLICAÇÃO FOR MAIOR QUE A PAGINA, TERMINA A EXECUÇÃO
             if ((N_PE_X * N_PE_Y) << PAGE_BITS > MEM_WIDTH) begin
                 $display("[ME] ERROR: %0d pages of %0d bytes do not fit in MEM_WIDTH = %0d",
@@ -235,17 +242,17 @@ module ME
                     if (x == int'(ADDRESS[15:8]) && y == int'(ADDRESS[7:0]))
                         continue;
 
-                    page = x + y * N_PE_X;
-                    fd   = $fopen(APP_FILES[y % N_APPS], "rb");
+                    page = x + y * N_PE_X;              // INDICE NA ORDEM DA NoC
+                    fd   = $fopen(APP_FILES[page], "rb");
                     if (fd == 0) begin
-                        $display("[ME] ERROR: %s not found.", APP_FILES[y % N_APPS]);
+                        $display("[ME] ERROR: %s not found.", APP_FILES[page]);
                         $finish();
                     end
 
                     nbytes = $fread(RAM_MEM.RAM, fd, page << PAGE_BITS, 1 << PAGE_BITS);
                     $fclose(fd);
                     $display("[ME] page %0d @ 0x%h <- PE (%0d,%0d): %s (%0d bytes)",
-                             page, page << PAGE_BITS, x, y, APP_FILES[y % N_APPS], nbytes);
+                             page, page << PAGE_BITS, x, y, APP_FILES[page], nbytes);
                 end
             end
         end
