@@ -22,7 +22,7 @@ module PE
     import HermesPkg::*;
 #(
     parameter int           BUS_WIDTH        = 32,
-    parameter int           SPM_ADDR_BITS    = 11,  // SCRATCHPAD SIZE = 2kB 
+    parameter int           SPM_ADDR_BITS    = 10,  // SCRATCHPAD SIZE = 1kB 
     //--------------------------------------------------------------------------
     // CACHES
     //--------------------------------------------------------------------------

@@ -22,8 +22,6 @@
 `include "../CacheControllers/rtl/DMPkg.sv"
 `include "../Hermes/rtl/HermesPkg.sv"
 
-
-
 `define CACHE_DEBUG   // Per-line cache FILL/EVICT/DIRTY logs in ./debug/; comment out to disable
 
 `ifdef CACHE_DEBUG
@@ -99,9 +97,9 @@ module testbench
         "ME"  , "idle", "cons"              // (0,2) (1,2) (2,2)
     };
     localparam string        APP_FILES [N_APPS] = '{
-        "../RS5/app/prod/prod.bin","../RS5/app/idle/idle.bin", "../RS5/app/idle/idle.bin",
-        "../RS5/app/idle/idle.bin","../RS5/app/idle/idle.bin", "../RS5/app/idle/idle.bin",
-        ""                        ,"../RS5/app/idle/idle.bin", "../RS5/app/cons/cons.bin"
+        "../app/prod/prod.bin","../app/idle/idle.bin", "../app/idle/idle.bin",
+        "../app/idle/idle.bin","../app/idle/idle.bin", "../app/idle/idle.bin",
+        ""                    ,"../app/idle/idle.bin", "../app/cons/cons.bin"
     };
 
     // Função para "encontrar" a posição do PE ME

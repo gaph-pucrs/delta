@@ -9,15 +9,21 @@
 //////////////////////////////////////////////////////////////////////////////
 // PACKAGE CONFIGURATION DEFINES
 //////////////////////////////////////////////////////////////////////////////
+// PACKET FORMAT (THE SIZE TRAVELS INSIDE THE PACKET, CHOSEN BY THE PRODUCER):
+//   flit 0      : header (target XXYY)
+//   flit 1      : size n (number of data flits)
+//   flit 2..n+1 : data
+// A PACKET WITH n = 0 MEANS "END": THE CONSUMER STOPS RECEIVING.
 
-// NUMBER OF DATA THAT IS GOING TO BE SENT
-#ifndef N_DATA
-    #define N_DATA                      80
-#endif 
+// SCRATCHPAD SIZE IN BYTES (SPM_ADDR_BITS = 11 -> 2 KB)
+#ifndef SPM_SIZE
+    #define SPM_SIZE                    1024
+#endif
 
-#ifndef N_FLITS
-    #define N_FLITS                     (1 + N_DATA)
-#endif 
+// HEADER + SIZE
+#ifndef MSG_HEADER_FLITS
+    #define MSG_HEADER_FLITS            2
+#endif
 
 // COORDENATES OF THE PE WHICH WILL RUN PRODUCER TASK: XXYY
 #ifndef PROD_COORDENATES
