@@ -9,18 +9,6 @@
 //////////////////////////////////////////////////////////////////////////////
 // PIPELINE CONFIGURATION DEFINES
 //////////////////////////////////////////////////////////////////////////////
-// PIPELINE: SOURCE -> MIDDLE -> SINK (one app per stage)
-//   pipe_source : generates the packets (0xCAFE0000 + i + 1)
-//   pipe_middle : receives, adds 1 to each data flit, sends to SINK
-//   PIPE_END   : receives and checks (0xCAFE0000 + i + 2)
-// THIS FILE MUST BE THE SAME IN THE THREE APPS
-//
-// PACKET FORMAT:
-//   flit 0      : header (target XXYY)
-//   flit 1      : size n (number of data flits)
-//   flit 2..n+1 : data
-// A PACKET WITH n = 0 MEANS "END": EACH STAGE FORWARDS IT AND STOPS
-// (currently commented out in the three apps, like prod/cons)
 
 // COORDENATES OF THE STAGES: XXYY
 #ifndef PIPE_SOURCE
@@ -44,11 +32,7 @@
 //////////////////////////////////////////////////////////////////////////////
 // SCRATCHPAD MEMORY DEFINES
 //////////////////////////////////////////////////////////////////////////////
-// THE SCRATCHPAD IS SPLIT IN TWO HALVES: TX AND RX
-// (the MIDDLE stage receives the next packet while the previous one is still
-//  being sent, so they can not share the same buffer)
 
-// SCRATCHPAD SIZE IN BYTES (SPM_ADDR_BITS = 11 -> 2 KB)
 #ifndef SPM_SIZE
     #define SPM_SIZE                    1024
 #endif
@@ -64,9 +48,6 @@
 #ifndef SPM_RX_BASE
     #define SPM_RX_BASE                 (SPM_ADDRESS + (SPM_SIZE / 2))
 #endif
-
-// EACH PACKET (HEADER + SIZE + DATA) MUST FIT IN ONE HALF:
-// n <= SPM_SIZE/8 - 2 (254 with 2 KB, 126 with 1 KB). NOT CHECKED IN THE CODE.
 
 //////////////////////////////////////////////////////////////////////////////
 // DMNI DEFINES

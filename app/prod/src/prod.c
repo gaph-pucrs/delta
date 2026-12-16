@@ -4,10 +4,7 @@
 // * GAPH - Hardware Design Support Group
 // * PUCRS - Pontifical Catholic University of Rio Grande do Sul
 //------------------------------------------------------------------------------
-// PRODUCER: sends one packet per entry of msg_sizes[], each with its own size,
-// then an "end" packet (size 0).
-// Packet: flit 0 = header, flit 1 = size n, flits 2..n+1 = data
-//------------------------------------------------------------------------------
+
 
 #include <stdio.h>
 #include <stdint.h>
@@ -25,7 +22,7 @@ static const int msg_sizes[] = {10, 40, 100};
 // TX
 static void msg_send(uint32_t target, const uint32_t *data, int n_data)
 {
-    /* AGUARDO O ENVIO ANTERIOR TERMINAR: the scratchpad buffer is reused */
+    /* AGUARDO O ENVIO ANTERIOR TERMINAR */
     while (DMNI_STATUS & DMNI_SEND_ACTIVE);
 
     /* MEM_COPY PRA SCPAD */
@@ -33,7 +30,6 @@ static void msg_send(uint32_t target, const uint32_t *data, int n_data)
     spm_tx[1] = (uint32_t)n_data;           // flit 1: size
     memcpy((void*)&spm_tx[2], data, n_data * sizeof(uint32_t));
 
-    /* -> DMNI -> TX */
     DMNI_HERMES_ADDRESS = SPM_TX_BASE;
     DMNI_HERMES_SIZE    = MSG_HEADER_FLITS + n_data;
     DMNI_HERMES_SIZE_2  = 0;
@@ -50,8 +46,7 @@ int main()
         dado[i] = 0xCAFE0000 + i + 1;
 
     for (int m = 0; m < (int)(sizeof(msg_sizes) / sizeof(msg_sizes[0])); m++) {
-        printf("msg: TX %d: %d data flits to PE (%d,%d)\n", m, msg_sizes[m],
-                (int)(CONS_COORDENATES >> 8), (int)(CONS_COORDENATES & 0xFF));
+        printf("msg: TX %d: %d data flits to PE (%d,%d)\n", m, msg_sizes[m],(int)(CONS_COORDENATES >> 8), (int)(CONS_COORDENATES & 0xFF));
         msg_send(CONS_COORDENATES, dado, msg_sizes[m]);
         }
 

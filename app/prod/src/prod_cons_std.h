@@ -5,32 +5,22 @@
 // * PUCRS - Pontifical Catholic University of Rio Grande do Sul
 //------------------------------------------------------------------------------
 
-
 //////////////////////////////////////////////////////////////////////////////
 // PACKAGE CONFIGURATION DEFINES
 //////////////////////////////////////////////////////////////////////////////
-// PACKET FORMAT (THE SIZE TRAVELS INSIDE THE PACKET, CHOSEN BY THE PRODUCER):
-//   flit 0      : header (target XXYY)
-//   flit 1      : size n (number of data flits)
-//   flit 2..n+1 : data
-// A PACKET WITH n = 0 MEANS "END": THE CONSUMER STOPS RECEIVING.
 
-// SCRATCHPAD SIZE IN BYTES (SPM_ADDR_BITS = 11 -> 2 KB)
 #ifndef SPM_SIZE
     #define SPM_SIZE                    1024
 #endif
 
-// HEADER + SIZE
 #ifndef MSG_HEADER_FLITS
     #define MSG_HEADER_FLITS            2
 #endif
 
-// COORDENATES OF THE PE WHICH WILL RUN PRODUCER TASK: XXYY
 #ifndef PROD_COORDENATES
     #define PROD_COORDENATES              0x0000  
 #endif
 
-// COORDENATES OF THE PE WHICH WILL RUN CONSUMER TASK: XXYY
 #ifndef CONS_COORDENATES
     #define CONS_COORDENATES              0x0202   
 #endif
