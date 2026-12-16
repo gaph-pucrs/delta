@@ -92,14 +92,14 @@ module testbench
     // MAPA DA NoC
     localparam int           N_APPS     = N_POS;
     localparam string        APP_NAMES [N_APPS] = '{
-        "prod", "idle", "idle",             // (0,0) (1,0) (2,0)
-        "idle", "idle", "idle",             // (0,1) (1,1) (2,1)
-        "ME"  , "idle", "cons"              // (0,2) (1,2) (2,2)
+        "prod", "pipe_source", "idle",             // (0,0) (1,0) (2,0)
+        "idle", "pipe_middle", "idle",             // (0,1) (1,1) (2,1)
+        "ME"  , "pipe_end"   , "cons"              // (0,2) (1,2) (2,2)
     };
     localparam string        APP_FILES [N_APPS] = '{
-        "../app/prod/prod.bin","../app/idle/idle.bin", "../app/idle/idle.bin",
-        "../app/idle/idle.bin","../app/idle/idle.bin", "../app/idle/idle.bin",
-        ""                    ,"../app/idle/idle.bin", "../app/cons/cons.bin"
+        "../app/prod/prod.bin","../app/pipe_source/pipe_source.bin", "../app/idle/idle.bin",
+        "../app/idle/idle.bin","../app/pipe_middle/pipe_middle.bin", "../app/idle/idle.bin",
+        ""                    ,"../app/pipe_end/pipe_end.bin"      , "../app/cons/cons.bin"
     };
 
     // Função para "encontrar" a posição do PE ME
